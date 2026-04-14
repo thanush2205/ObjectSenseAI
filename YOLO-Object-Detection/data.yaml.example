@@ -1,12 +1,35 @@
-path: .
-train: input/images/train
-val: input/images/val
+path: datasets/merged_daily_objects
+train: images/train
+val: images/val
 
-# Update names to match your dataset labels.
+# Curated everyday-object classes for a merged Objects365 + Open Images V7 setup.
+# Add or remove classes as needed, but keep the same ID mapping across both datasets.
 names:
   0: person
-  1: hand
-  2: finger
-  3: shirt
-  4: pants
-  5: shoe
+  1: chair
+  2: table
+  3: sofa
+  4: bed
+  5: bottle
+  6: cup
+  7: plate
+  8: bowl
+  9: spoon
+  10: fork
+  11: knife
+  12: phone
+  13: laptop
+  14: keyboard
+  15: mouse
+  16: monitor
+  17: tv
+  18: book
+  19: bag
+  20: backpack
+  21: umbrella
+  22: clock
+  23: door
+  24: window
+  25: car
+  26: bicycle
+  27: shoes

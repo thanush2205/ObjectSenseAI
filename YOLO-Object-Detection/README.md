@@ -21,16 +21,36 @@
    pip install ultralytics opencv-python
 2. The app will auto-download `yolov8s-world.pt` on first run.
 
+## Dataset Setup: Objects365 + Open Images V7
+Use Objects365 as the main dataset, then add Open Images V7 for extra variety.
+
+Recommended layout after conversion to YOLO format:
+datasets/merged_daily_objects/
+  images/
+    train/
+    val/
+  labels/
+    train/
+    val/
+
+Best practice:
+1. Convert both datasets into the same YOLO label format.
+2. Merge only the classes you actually want to detect.
+3. Keep one shared label map so the same class name always uses the same ID.
+4. Fine-tune again on your own camera images for the best final accuracy.
+
+Objects365 gives strong everyday-object detection, while Open Images V7 adds broader variety and long-tail objects.
+
 ## Training Your Own Model
-1. Copy `data.yaml.example` to `data.yaml` and update the dataset paths.
-2. Put images and labels into the train/val folders referenced by `data.yaml`.
+1. Copy `data.yaml.example` to `data.yaml` and update the dataset path.
+2. Put the merged Objects365 + Open Images V7 images and labels into the train/val folders.
 3. Run training:
-   python train.py --data data.yaml --model yolov8m.pt --imgsz 640 --epochs 100
-4. The best weights will be saved to `output/train/weights/best.pt`.
-5. `main.py` will automatically use `output/train/weights/best.pt` if it exists.
+   python train.py --data data.yaml --model yolov8l.pt --imgsz 768 --epochs 150
+4. The best weights will be saved to `output/train/weights/best.pt` and copied to `output/best.pt`.
+5. `main.py` will automatically use `output/best.pt` or `output/train/weights/best.pt` if they exist.
 
 You can override the model path with:
-set YOLO_MODEL=output/train/weights/best.pt
+set YOLO_MODEL=output/best.pt
 
 ## What It Detects
 - The default prompt list includes things like person, hand, finger, shirt, t-shirt, pants, jeans, cap, hat, shoe, bag, phone, bottle, and cup.
@@ -51,4 +71,4 @@ Then remove the loop and display once.
 ## Common Errors
 - File not found: check filenames and ensure files are in the root folder
 - Webcam not opening: try cv2.VideoCapture(1)
-- Slow performance: close other apps or switch to a lighter world model if needed
+- Slow performance: close other apps or switch to a lighter model like `yolov8m.pt`

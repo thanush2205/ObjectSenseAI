@@ -1,11 +1,12 @@
 import cv2
 import os
 from pathlib import Path
+
 from ultralytics import YOLO
 
-# Open-vocabulary classes to maximize what the app can label in a frame.
+# Open-vocabulary classes used only when a YOLO-World fallback model is active.
 # Finger-level detection is still best-effort; hand landmarks are better for exact finger counting.
-TARGET_CLASSES = [
+WORLD_PROMPT_CLASSES = [
     "person",
     "hand",
     "finger",
@@ -32,28 +33,53 @@ TARGET_CLASSES = [
     "cup",
 ]
 
-def resolve_model_path():
-    trained_weights = Path(os.environ.get("YOLO_MODEL", "output/train/weights/best.pt"))
-    if trained_weights.exists():
-        return str(trained_weights)
 
-    fallback_weights = Path("yolov8s-world.pt")
-    if fallback_weights.exists():
-        return str(fallback_weights)
+def load_prompt_classes():
+    raw_classes = os.environ.get("YOLO_PROMPTS", "").strip()
+    if raw_classes:
+        parsed = [item.strip() for item in raw_classes.split(",") if item.strip()]
+        if parsed:
+            return parsed
+    return WORLD_PROMPT_CLASSES
+
+
+def resolve_model_path():
+    override_model = os.environ.get("YOLO_MODEL")
+    if override_model:
+        override_path = Path(override_model)
+        if override_path.exists():
+            return str(override_path)
+
+    stable_weights = Path("output/best.pt")
+    if stable_weights.exists():
+        return str(stable_weights)
+
+    run_weights = Path("output/train/weights/best.pt")
+    if run_weights.exists():
+        return str(run_weights)
+
+    world_model = Path(os.environ.get("YOLO_WORLD_MODEL", "yolov8s-world.pt"))
+    if world_model.exists():
+        return str(world_model)
 
     return os.environ.get("YOLO_FALLBACK_MODEL", "yolov8m.pt")
 
 
+def is_world_model(model_path):
+    return "world" in Path(model_path).stem.lower()
+
+
 model_path = resolve_model_path()
 model = YOLO(model_path)
+using_world_model = is_world_model(model_path)
+prompt_classes = load_prompt_classes() if using_world_model else None
 
-if hasattr(model, "set_classes"):
-    model.set_classes(TARGET_CLASSES)
+if using_world_model and hasattr(model, "set_classes"):
+    model.set_classes(prompt_classes)
 
 conf_threshold = 0.3
 img_size = int(os.environ.get("YOLO_IMGSZ", "512"))
 process_every_n = max(1, int(os.environ.get("YOLO_FRAME_SKIP", "2")))
-
 
 
 def is_image_source(path):
@@ -62,11 +88,21 @@ def is_image_source(path):
 
 
 def get_label(class_id):
-    if class_id < len(TARGET_CLASSES):
-        return TARGET_CLASSES[class_id]
-    if hasattr(model.names, "get"):
-        return model.names.get(class_id, str(class_id))
+    names = getattr(model, "names", None)
+    if hasattr(names, "get"):
+        return names.get(
+            class_id,
+            prompt_classes[class_id]
+            if using_world_model and prompt_classes and class_id < len(prompt_classes)
+            else str(class_id),
+        )
+    if isinstance(names, list) and class_id < len(names):
+        return names[class_id]
+    if using_world_model and prompt_classes and class_id < len(prompt_classes):
+        return prompt_classes[class_id]
     return str(class_id)
+
+
 # Load webcam (0) OR use video file path via env var.
 source = os.environ.get("YOLO_SOURCE", "0")
 if is_image_source(source):
@@ -158,13 +194,16 @@ try:
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)
 
-                cv2.rectangle(frame, (x1, y1), (x2, y2), (0,255,0), 2)
-                cv2.putText(frame, f"{label} {confidence:.2f}",
-                            (x1, y1 - 10),
-                            cv2.FONT_HERSHEY_SIMPLEX,
-                            0.5,
-                            (0,255,0),
-                            2)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                cv2.putText(
+                    frame,
+                    f"{label} {confidence:.2f}",
+                    (x1, y1 - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    (0, 255, 0),
+                    2,
+                )
 
         cv2.putText(
             frame,
