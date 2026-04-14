@@ -1,0 +1,12 @@
+path: .
+train: input/images/train
+val: input/images/val
+
+# Update names to match your dataset labels.
+names:
+  0: person
+  1: hand
+  2: finger
+  3: shirt
+  4: pants
+  5: shoe
